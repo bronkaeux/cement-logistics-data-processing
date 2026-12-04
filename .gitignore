@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+~$*
+.venv/
+.idea/
+.vscode/
+part2-warehouse-reports/total.xlsx
+part2-warehouse-reports/total.xlsx
