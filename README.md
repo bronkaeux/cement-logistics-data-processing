@@ -5,59 +5,63 @@ Two small Python tools that remove manual copy-paste from the daily work of a ce
 They were originally written as a freelance automation for a construction-materials logistics workflow.
 **All data in this repository is synthetic**: company names, addresses, phone numbers and car plates are invented.
 
-*Русская версия: [README.ru.md](README.ru.md)*
+Note: the original workflow was in Russian, so the sample requests, reference tables and Excel columns are in Russian too.
+This README describes what the tools do without requiring you to read them.
+
+*Russian version: [README.ru.md](README.ru.md)*
 
 ## The problem
 
 - Managers send delivery requests as free-form chat messages. Every manager writes them differently,
-  with typos, in different orders, with or without field names.
-- Warehouses send shipment reports in Excel every day or two, and every warehouse uses its own format.
+  with typos, in a different order, with or without field names.
+- Warehouses send shipment reports in Excel every day or two, and every warehouse uses its own layout.
 - The dispatcher copied all of this by hand into one table. Manual copying means mistakes.
 
 ## Part 1: request parser (`part1-application-parser`)
 
 Takes the text of one delivery request, finds the fields in it, checks them against reference tables
-and adds rows to an Excel register. Anything that cannot be recognized goes to an error log.
+and adds rows to an Excel register. Anything that cannot be recognized goes to an error log sheet.
 
-**Input** (a typical messy request):
+**Illustration** (translated from the Russian sample data; the real input and output are in Russian):
 
 ```text
-Менеджер А:
-Заявка на доставку
-1. Дата отгрузки на 26.04
-2. Марка цемента ЦЕМ I 42,5н
-Сертификаты!
-3. Количество 35 тонн
-4. Продажа от ООО "Цемент-1"
-5. С Вены
-6. Покупатель ООО "Бетон-2»
+Manager A:
+Delivery request
+1. Shipping date: 26.04
+2. Cement grade: CEM I 42.5N
+Certificates!
+3. Quantity: 35 tons
+4. Sold by: LLC "Cement-1"
+5. From: <transshipment point>
+6. Buyer: LLC "Concrete-2"
 ...
-Дебет оплата 250
-А002АА000 MAN
-А003АА000 КАМАЗ
+Payment: 250
+<car plate> MAN
+<car plate> KAMAZ
 ```
 
-**Output** (one row of the register, shortened):
+becomes one row of the register (shortened):
 
 | Field | Value |
 |---|---|
-| Manager | Менеджер 1 (found by login in the `managers` table) |
-| Date | 26.04.2026 (no year in the text, so the current year is used) |
-| Delivery type | доставка |
-| Product | ЦЕМ I 42.5Н (matched with the `products` table) |
-| Quantity / unit | 35 / т (unit matched with the `units` table) |
-| Cars | А002АА000 MAN, А003АА000 КАМАЗ |
-| Unload address | Север 1А (found by buyer + place in the `unload_addresses` table) |
-| Other note | оплата 250 |
+| Manager | found by the login from the `managers` reference table |
+| Date | 26.04 + current year (the text has no year) |
+| Delivery type | delivery (as opposed to pickup) |
+| Product | matched with the `products` reference table |
+| Quantity / unit | 35 / tons (unit matched with the `units` table) |
+| Cars | all plates found in the text |
+| Unload address | found by buyer + place in the `unload_addresses` table |
+| Other note | payment note |
 
 What the parser handles:
 
-- fields found by keywords in different spellings (`Количество`, `Кол-во`, `Кол-во машин/ тонн`, ...);
+- fields found by keywords in several spellings and orders, with or without numbering;
 - one row per truck: 120 t of crushed stone gives 3 rows (35 or 40 t per truck);
-- dates with or without a year, date ranges, daily volume lists (first day goes to the row, the rest to a note);
-- products written without the word "Марка", with a slash (`Цем I 42,5Н/ Кричев`) or with several plants;
-- a broken message ("Сергей сделает заявку потом завтра") is **not** added to the register:
-  one record with all reasons goes to the `ошибки` sheet.
+- dates with or without a year, date ranges, daily volume lists (the first day goes to the row, the rest to a note);
+- products written without the field name, with a slash between plants, or with several plants listed;
+- unknown products and units are checked against the reference tables and reported;
+- a message that is not a request at all is **not** added to the register:
+  one record with all reasons goes to the error log sheet (one record per message, not one per problem).
 
 ## Part 2: warehouse reports (`part2-warehouse-reports`)
 
@@ -116,7 +120,7 @@ Python, pandas, openpyxl, regular expressions.
 ## Known limitations
 
 - Part 1 only recognizes the text. It is not connected to a Telegram bot; it was meant to sit behind one.
-- Recognition is rule-based (regular expressions): a new way of writing a field needs a new rule.
+- Recognition is rule-based (regular expressions, Russian keywords): a new way of writing a field needs a new rule.
 - Part 2 reads columns by letters, so a changed report layout means a small change in that warehouse's function.
 - Weight per truck (35 or 40 t) is fixed in the settings at the top of the file.
 
